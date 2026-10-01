@@ -15,7 +15,7 @@ The schema SQL is supplied. There are **six TODOs** in three files:
 ## Prerequisites
 
 - Node.js 20 or newer
-- PostgreSQL with pgvector, and your populated LU3 `posts_embeddings` table with ada-002 vectors in `embedding`
+- PostgreSQL with pgvector, and your own populated `posts_embeddings` table with ada-002 vectors in `embedding`
 - Redis
 - An OpenAI key with embedding access
 
