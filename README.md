@@ -82,3 +82,36 @@ Push your branch to **your own fork** and submit your **repository link**. Do no
 ## Note on the offline tests
 
 The four tests in `test/pipeline.test.js` illustrate the flag, logger and checkpoint ideas with copied logic. They do not import your modules, so they can pass while your TODOs are unfinished. Use code review and the live run to prove your implementation works.
+
+## Run evidence
+
+### Offline tests
+
+```text
+✔ feature flag selects embedding_v2 when set
+✔ feature flag selects embedding when version is v1 or unset
+✔ cost logger inserts row with correct structure (mock)
+✔ resumable backfill reads and writes checkpoint
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+```
+
+These tests verify the sample flag, cost-row shape and checkpoint behavior without external services; they do not execute the application modules or prove the database migration, API calls, live search results or resume behavior against a real table.
+
+### Live backfill and search
+
+Live evidence was not collected in this environment: there is no configured `.env` or connected LU3 PostgreSQL/Redis/OpenAI setup. Consequently, no backfill was started and no search requests were made.
+
+| Observation | Result |
+|---|---|
+| `job_progress` and `embedding_v2` count before stopping | Not run |
+| `job_progress` and `embedding_v2` count after restart | Not run |
+| `job_progress` and `embedding_v2` count after completion | Not run |
+| Five searches (`EMBEDDING_VERSION=v1`, `EMBEDDING_MODEL=text-embedding-ada-002`) | Not run |
+| Five searches (`EMBEDDING_VERSION=v2`, `EMBEDDING_MODEL=text-embedding-3-small`) | Not run |
+| **estimated workload value** | Not available; no live embedding calls were made |
+
+### Interpretation
+
+On restart, the backfill reads its saved `last_id` and queries only later rows, while the `embedding_v2 IS NULL` condition avoids rows whose new vectors were already written. The checkpoint is saved only after the batch vectors are stored, so a response that was obtained but not saved can be requested again after a crash. The search flag and embedding model must be switched together because the query vector must be in the same model's vector space as the selected column. The cost log totals estimated helper-call workload, not an OpenAI bill: characters divided by four is only a rough token estimate and the price is illustrative. It also logs cache hits, which do not necessarily represent provider API usage.

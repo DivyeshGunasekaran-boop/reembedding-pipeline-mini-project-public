@@ -11,11 +11,7 @@ router.get('/', async (req, res) => {
 
   const t0 = performance.now();
 
-  // TODO: Choose which column to query based on process.env.EMBEDDING_VERSION.
-  //   If EMBEDDING_VERSION === 'v2', use 'embedding_v2'.
-  //   Otherwise, use 'embedding'.
-  //   Name the variable: searchCol
-  const searchCol = 'embedding'; // replace this with the feature flag check
+  const searchCol = process.env.EMBEDDING_VERSION === 'v2' ? 'embedding_v2' : 'embedding';
 
   const queryVec = await embed(q);
   const { rows } = await db.query(

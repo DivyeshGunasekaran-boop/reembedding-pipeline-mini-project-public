@@ -13,7 +13,17 @@ import { rawEmbed, embeddingModel, db } from './infra.js';
 export async function embed(text) {
   const vector = await rawEmbed(text);
 
-  // TODO: log the cost here
+  const tokenEstimate = Math.ceil(text.length / 4);
+  const dollarCost = (tokenEstimate / 1_000_000) * 0.02;
+  try {
+    await db.query(
+      `INSERT INTO embedding_costs (model_version, text_length, token_estimate, dollar_cost)
+       VALUES ($1, $2, $3, $4)`,
+      [embeddingModel, text.length, tokenEstimate, dollarCost]
+    );
+  } catch (error) {
+    console.error('Failed to log embedding cost:', error);
+  }
 
   return vector;
 }

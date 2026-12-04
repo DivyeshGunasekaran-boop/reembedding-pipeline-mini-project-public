@@ -5,16 +5,23 @@ const BATCH = 50;
 const JOB   = 're-embed-v2';
 
 async function runBackfill() {
-  // TODO 1: Read last_id from job_progress WHERE job_name = JOB.
-  //         If no row exists, use 0.
-  let lastId = 0; // replace this
+  const checkpoint = await db.query(
+    'SELECT last_id FROM job_progress WHERE job_name = $1',
+    [JOB]
+  );
+  let lastId = checkpoint.rows[0]?.last_id ?? 0;
 
   console.log('Starting from id:', lastId);
 
   while (true) {
-    // TODO 2: Fetch BATCH rows WHERE id > lastId AND embedding_v2 IS NULL ORDER BY id LIMIT BATCH.
-    //         If rows is empty, log 'Backfill complete.' and break.
-    const rows = []; // replace this
+    const { rows } = await db.query(
+      `SELECT id, text
+       FROM posts_embeddings
+       WHERE id > $1 AND embedding_v2 IS NULL
+       ORDER BY id
+       LIMIT $2`,
+      [lastId, BATCH]
+    );
 
     if (rows.length === 0) { console.log('Backfill complete.'); break; }
 
@@ -27,12 +34,17 @@ async function runBackfill() {
       lastId = row.id;
     }
 
-    // TODO 3: Save lastId to job_progress using INSERT ... ON CONFLICT (job_name) DO UPDATE.
-    //         This is the checkpoint. If the job is killed and restarted, it continues from here.
+    await db.query(
+      `INSERT INTO job_progress (job_name, last_id)
+       VALUES ($1, $2)
+       ON CONFLICT (job_name)
+       DO UPDATE SET last_id = EXCLUDED.last_id, updated_at = now()`,
+      [JOB, lastId]
+    );
 
     console.log('Batch done. Last id:', lastId);
 
-    // TODO 4: Add a 200ms pause here to avoid hitting rate limits.
+    await new Promise(resolve => setTimeout(resolve, 200));
   }
 
   await db.end();
